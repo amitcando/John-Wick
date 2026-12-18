@@ -1,0 +1,9 @@
+name: Bug report
+description: Report a reproducible defect
+body:
+  - type: textarea
+    id: details
+    attributes:
+      label: Version, mission, difficulty, steps, expected and actual behavior
+    validations:
+      required: true

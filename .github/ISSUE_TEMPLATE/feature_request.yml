@@ -1,0 +1,9 @@
+name: Feature request
+description: Suggest a gameplay change
+body:
+  - type: textarea
+    id: details
+    attributes:
+      label: Player need and proposed behavior
+    validations:
+      required: true

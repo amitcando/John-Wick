@@ -1,0 +1,11 @@
+# Play John Wick v1.0.0
+
+Windows x64 | Single player | Offline | Unsigned private test build
+
+After setup, open John Wick from Start. For the portable ZIP, extract the entire archive before launching JohnWick.exe. Keep content and assets beside the executable. Choose New Game or Chapters. Open the question mark or press F1 on the home screen for help.
+
+Move with WASD and hold left click or J to fire. Auto-aim targets the closest enemy with a clear line of fire. Right-click for precision or use arrow keys to aim manually. Find the EXIT on the right and press Enter when the sign turns green. Use Esc to pause.
+
+Progress and settings are stored in %LOCALAPPDATA%\amitcando\JohnWick. Back up this folder before moving to another computer. The game does not require an online account.
+
+See CONTROLS.txt for more actions and CHANGELOG.txt for known limitations. This build is for private testing. Distribution approval is pending.

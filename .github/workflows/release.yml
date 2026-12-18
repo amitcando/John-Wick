@@ -1,0 +1,54 @@
+name: Draft release
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  draft:
+    runs-on: windows-2025
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - shell: pwsh
+        run: |
+          if ($env:TAG -cnotmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw 'Invalid version' }
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - name: Verify approved commit
+        shell: pwsh
+        env:
+          RIGHTS_APPROVED: ${{ vars.RIGHTS_APPROVED }}
+        run: |
+          if ($env:RIGHTS_APPROVED -cne (git rev-parse HEAD)) { throw "Unreviewed commit" }
+      - run: ./scripts/setup.ps1
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: win-msvc-${{ hashFiles('Cargo.lock','rust-toolchain.toml') }}
+      - run: ./scripts/test.ps1
+      - run: ./scripts/build.ps1
+      - run: ./scripts/package.ps1
+      - name: Locate Inno Setup
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --version=6.7.3 --yes --no-progress
+            if ($LASTEXITCODE) { throw "Could not install Inno Setup" }
+          }
+      - run: ./scripts/installer.ps1
+      - run: ./scripts/release.ps1 -Tag $env:TAG
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RIGHTS_APPROVED: ${{ vars.RIGHTS_APPROVED }}

@@ -1,0 +1,28 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - run: ./scripts/setup.ps1
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: win-msvc-${{ hashFiles('Cargo.lock','rust-toolchain.toml') }}
+      - run: ./scripts/test.ps1
+      - run: ./scripts/build.ps1
+      - run: ./scripts/package.ps1
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: github.event_name != 'pull_request' && vars.RIGHTS_APPROVED == github.sha
+        with:
+          name: windows-x64
+          path: dist/*.zip*
