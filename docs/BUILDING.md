@@ -27,3 +27,9 @@ Install Inno Setup 6.7 or later in the 6.x series. After packaging, run the foll
 The script checks the portable ZIP and builds a self-contained Setup EXE and SHA-256 file in dist. Pass -Compiler to select a nonstandard ISCC.exe location. The optional -SigningThumbprint requires signtool and a matching certificate.
 
 Setup adds a Start menu entry and an optional desktop shortcut. The default game directory is %LOCALAPPDATA%\Programs\amitcando\JohnWick. Uninstalling leaves the separate player profile in place.
+
+## Packaging on GitHub Actions
+
+The hosted Windows jobs use `./scripts/package.ps1 -Headless`. The staged and extracted executables both run `--smoke-headless` before the window, controller and audio systems start. The check reads the campaign beside the executable, validates sector reachability, exercises moving fire and tests the exit input after clearing hostiles. Any failure or missing completion log fails packaging.
+
+On a Windows desktop, run `./scripts/package.ps1` without the switch to exercise the rendered menus, chapter transitions, input and audio initialization. Use a separate output directory or archive the previous package before retesting the same version. A headless pass does not establish that graphics or audio devices work.

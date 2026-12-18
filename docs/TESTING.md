@@ -28,11 +28,17 @@
 | Genuine screenshots | PASS | --capture exported the title and After Midnight from a running Windows executable. The home, chapter, help, about and gameplay images came from the final Windows build. |
 | Redistribution rights verified | BLOCKED | Font and dependency notices and creative rights not cleared. |
 | Source license | PASS | The original code uses MIT. See LICENSING.md for separate asset and third-party terms. |
-| GitHub Actions passed | NOT TESTED | Local repository only. No pushes, hosted runs or draft releases. |
+| GitHub Actions | PENDING | The original Windows push failed with smoke exit 101 during packaging. The revised headless workflow has only been tested locally. |
 | Release ZIP tested | PASS | scripts/package.ps1 ran 120 frames staged in 2.240 s and freshly extracted in 2.680 s. All exited 0. Extraction and working paths differed and contained spaces. |
 | SHA-256 verified | PASS | ZIP rehashed against sidecar and checked independently. Each build ships with its own checksum. |
 | Release notes | PASS | CHANGELOG.md covers installation, controls and known limitations. The GitHub draft still needs review. |
 | Branding cleared | BLOCKED | No clearance recorded for the John Wick title or film references. Review publisher identity and icon too. |
+
+## Windows CI packaging check
+
+18 December 2026 · [The original run](https://github.com/amitcando/John-Wick/actions/runs/50298831746/job/155147372429) passed tests and compilation. The graphical smoke process exited with code 101. Its panic message was unavailable.
+
+All 32 automated tests passed locally, including the new packaged simulation test. Both staged and extracted executables passed the new headless packaging check locally. A separate copy without content/chapters/endings.ron exited with code 2 and identified the missing file. Both desktop smoke runs also completed 120 rendered frames. The headless check covers simulation and content loading. Continue to test the window and menus on a desktop before releasing.
 
 ## Installer verification
 
@@ -72,4 +78,4 @@ Cargo Audit used the cached advisory database (--no-fetch) and reported 11 warni
 - [ ] Check Alt+Tab, resizing, F11, display timeout, 1366×768, 1080p, 1440p, ultrawide and Windows scaling.
 - [ ] Restart the app, migrate an older installation, simulate disk-full and interrupted writes, verify a non-ASCII username and paths with spaces.
 - [ ] Run extended combat, repeated replay and menu transitions. Measure memory, frame times and audio stability.
-- [ ] Verify genuine hardware input, captions, accessibility, ranks and every unlock. Confirm hosted Windows runners can create the required graphics context.
+- [ ] Verify genuine hardware input, captions, accessibility, ranks and every unlock. Confirm the updated hosted Windows packaging job passes.

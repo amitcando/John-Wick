@@ -38,8 +38,88 @@ fn data() -> PathBuf {
         .join(env!("CARGO_PKG_AUTHORS"))
         .join(env!("CARGO_BIN_NAME"))
 }
-#[macroquad::main(conf)]
-async fn main() {
+fn main() {
+    // Hosted Windows runners may have no interactive desktop or audio device.
+    if std::env::args().any(|arg| arg == "--smoke-headless") {
+        let result = smoke_package();
+        let log = std::env::temp_dir().join(format!("JW-{}/logs", std::process::id()));
+        fs::create_dir_all(&log).expect("create package test log directory");
+        let message = match &result {
+            Ok(()) => "Headless smoke passed: 90 sectors, 120 ticks, movement, shooting and exits",
+            Err(error) => error,
+        };
+        fs::write(log.join("latest.log"), message).expect("write package test log");
+        if result.is_err() {
+            std::process::exit(2);
+        }
+        return;
+    }
+    macroquad::Window::from_config(conf(), desktop());
+}
+
+fn smoke_package() -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let book = Book::open(exe.parent().ok_or("Missing executable directory")?)?;
+    check_simulation(&book)
+}
+
+fn check_simulation(book: &Book) -> Result<(), String> {
+    let mut app = App::new();
+    app.insert_resource(book.clone()).add_plugins(Combat);
+    let settings = Settings::default();
+    let mut pad = controls::Pad::default();
+    pad.desktop.keys.insert(KeyCode::W);
+    pad.desktop.firing = true;
+    let mut ticks = 0;
+    for chapter in 0..CHAPTERS {
+        for stage in 0..15 {
+            let mut run = Run::chapter_start(book, 1, chapter);
+            run.stage = stage;
+            let mut arena = Arena::spawn(book, run);
+            if arena.foes.is_empty() || field(&arena.g, GOAL)[cell(arena.p)] == u16::MAX {
+                return Err(format!("Unplayable chapter {chapter}, sector {stage}"));
+            }
+            if stage == 0 && chapter == 0 {
+                arena.p = center(8 * W + 9);
+                let start = arena.p;
+                let input = pad.actions(&settings, Vec2::ZERO, world(start), &mut false);
+                app.insert_resource(arena).insert_resource(input);
+                app.update();
+                ticks += 1;
+                let first = app.world().resource::<Arena>();
+                if first.p.y >= start.y || first.run.stats.hits != 1 {
+                    return Err("Movement or auto-aim failed".into());
+                }
+                app.insert_resource(Input::default());
+                for _ in 1..30 {
+                    app.update();
+                    ticks += 1;
+                }
+                arena = app.world_mut().remove_resource::<Arena>().unwrap();
+            }
+            arena.foes.clear();
+            arena.p = center(GOAL);
+            let mut exit = controls::Pad::default();
+            exit.desktop.taps.insert(KeyCode::Enter);
+            let input = exit.actions(&settings, Vec2::ZERO, world(arena.p), &mut false);
+            app.insert_resource(arena).insert_resource(input);
+            app.update();
+            ticks += 1;
+            if !app.world().resource::<Arena>().done {
+                return Err(format!("Blocked exit in chapter {chapter}, sector {stage}"));
+            }
+        }
+    }
+    assert_eq!(ticks, 120);
+    Ok(())
+}
+
+#[test]
+fn packaged_simulation_without_desktop() {
+    check_simulation(&Book::open(".".as_ref()).unwrap()).unwrap();
+}
+
+async fn desktop() {
     let bench = benchmark();
     let smoke = bench || std::env::args().any(|a| a == "--smoke");
     let capture = std::env::args().any(|a| a == "--capture");

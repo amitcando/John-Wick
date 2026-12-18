@@ -1,4 +1,4 @@
-param([string]$SigningThumbprint)
+param([string]$SigningThumbprint, [switch]$Headless)
 $ErrorActionPreference='Stop'
 $meta=cargo metadata --no-deps --locked --format-version 1 | ConvertFrom-Json
 if($LASTEXITCODE){throw 'Invalid manifest'}
@@ -39,15 +39,23 @@ foreach($doc in 'docs/CONTROLS','CHANGELOG','docs/LICENSING','docs/DEPENDENCIES'
  }
  $text|Set-Content (Join-Path $stage "$(Split-Path $doc -Leaf).txt") -NoNewline
 }
-function Test-GameWindow([string]$Directory){
- $proc=Start-Process (Join-Path $Directory 'JohnWick.exe') -ArgumentList '--smoke' -WorkingDirectory $work -WindowStyle Hidden -PassThru
- if(!$proc.WaitForExit(45000)){$proc.Kill();throw 'Smoke timed out'}
- if($proc.ExitCode -ne 0){throw "Smoke exit $($proc.ExitCode)"}
- $log=Get-Content "$env:TEMP/JW-$($proc.Id)/logs/latest.log" -Raw
- if($log -notmatch '120 frames'){throw 'Incomplete smoke'}
- Write-Output $log
+function Test-PackagedGame([string]$Directory, [string]$Phase){
+ $flag=if($Headless){'--smoke-headless'}else{'--smoke'}
+ $expected=if($Headless){'Headless smoke passed:'}else{'120 frames'}
+ $stderr=Join-Path $work "$Phase-stderr.txt"
+ Write-Host "Checking $Phase package with $flag"
+ $proc=Start-Process (Join-Path $Directory 'JohnWick.exe') -ArgumentList $flag -WorkingDirectory $work -WindowStyle Hidden -RedirectStandardError $stderr -PassThru
+ if(!$proc.WaitForExit(45000)){$proc.Kill();throw "$Phase $flag timed out"}
+ $proc.WaitForExit()
+ $logPath=Join-Path ([IO.Path]::GetTempPath()) "JW-$($proc.Id)/logs/latest.log"
+ $log=if(Test-Path -LiteralPath $logPath){Get-Content -LiteralPath $logPath -Raw}
+ if($log){Write-Host $log}
+ if($proc.ExitCode -ne 0 -or !$log -or !$log.Contains($expected)){
+    if(Test-Path -LiteralPath $stderr){Get-Content -LiteralPath $stderr -Tail 30 | Write-Host}
+    throw "$Phase $flag exited with code $($proc.ExitCode). Expected '$expected' in the game log."
+ }
 }
-Test-GameWindow $stage
+Test-PackagedGame $stage 'staged'
 $zip=Join-Path $PWD "dist/$name.zip"
 Compress-Archive -Path $stage -DestinationPath $zip
 if((Get-Item $zip).Length -ge 2GB){throw 'Archive too large'}
@@ -59,7 +67,7 @@ foreach($f in Get-ChildItem $stage -Recurse -File){
  $rel=[IO.Path]::GetRelativePath($stage,$f.FullName)
  if((Get-FileHash $f.FullName).Hash -ne (Get-FileHash (Join-Path $clean $rel)).Hash){throw "Mismatch $rel"}
 }
-Test-GameWindow $clean
+Test-PackagedGame $clean 'extracted'
 if((Get-FileHash $zip).Hash -ne (Get-Content "$zip.sha256").Split(' ')[0]){throw 'Checksum mismatch'}
 Copy-Item $stage dist -Recurse
 Write-Output $hash

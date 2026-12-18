@@ -20,7 +20,8 @@ jobs:
           key: win-msvc-${{ hashFiles('Cargo.lock','rust-toolchain.toml') }}
       - run: ./scripts/test.ps1
       - run: ./scripts/build.ps1
-      - run: ./scripts/package.ps1
+      - name: Package and test staged and extracted game without a desktop
+        run: ./scripts/package.ps1 -Headless
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: github.event_name != 'pull_request' && vars.RIGHTS_APPROVED == github.sha
         with:
